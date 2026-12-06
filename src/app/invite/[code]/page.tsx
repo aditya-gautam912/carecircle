@@ -50,7 +50,7 @@ export default function InvitePage({
     const {
       data: { user: u },
     } = await supabase.auth.getUser();
-    setUser(u);
+    setUser(u ? { id: u.id, email: u.email ?? null } : null);
 
     if (u) {
       const { data: membership } = await supabase
