@@ -42,8 +42,6 @@ export default function ElderDetailPage({
   const [editingMedId, setEditingMedId] = useState<string | null>(null);
   const [editingContactId, setEditingContactId] = useState<string | null>(null);
   const [editingCheckInId, setEditingCheckInId] = useState<string | null>(null);
-  const [editingCheckInStatus, setEditingCheckInStatus] = useState<"ok" | "needs_help">("ok");
-  const [editingCheckInNotes, setEditingCheckInNotes] = useState("");
   const [editingElder, setEditingElder] = useState(false);
   const [editElderName, setEditElderName] = useState("");
   const [editElderDob, setEditElderDob] = useState("");
@@ -278,8 +276,6 @@ export default function ElderDetailPage({
     const { error } = await supabase.from("check_ins").update({ status, notes: notes || null }).eq("id", checkInId);
     if (error) { showToast(error.message, "error"); return; }
     setEditingCheckInId(null);
-    setEditingCheckInStatus("ok");
-    setEditingCheckInNotes("");
     loadData();
     showToast("Check-in updated");
   }
@@ -408,13 +404,13 @@ export default function ElderDetailPage({
           </div>
           <div className="flex gap-2 shrink-0 ml-4">
             {!editingElder && userRole === "admin" && (
-              <Button variant="secondary" size="sm" onClick={() => { setEditElderName(elder.name); setEditElderDob(elder.date_of_birth ?? ""); setEditingElder(true); }}>
+              <Button variant="secondary" size="sm" onClick={() => { setEditElderName(elder.name); setEditElderDob(elder.date_of_birth ?? ""); setEditingElder(true); }} aria-label={`Edit elder profile: ${elder.name}`}>
                 Edit
               </Button>
             )}
             {userRole === "admin" && (
               <Tooltip text="Notifies all family members instantly">
-                <Button variant="danger" onClick={triggerAlert} size="sm">
+                <Button variant="danger" onClick={triggerAlert} size="sm" aria-label="Send emergency alert to all family members">
                   🚨 Emergency
                 </Button>
               </Tooltip>
@@ -480,7 +476,7 @@ export default function ElderDetailPage({
                               <Input name="notes" label="Notes (optional)" defaultValue={c.notes ?? ""} />
                               <div className="flex gap-2">
                                 <Button type="submit" size="sm">Save</Button>
-                                <Button type="button" variant="secondary" size="sm" onClick={() => { setEditingCheckInId(null); setEditingCheckInStatus("ok"); setEditingCheckInNotes(""); }}>
+                                <Button type="button" variant="secondary" size="sm" onClick={() => setEditingCheckInId(null)}>
                                   Cancel
                                 </Button>
                               </div>
@@ -496,9 +492,9 @@ export default function ElderDetailPage({
                             <span className="text-xs text-[var(--muted)] whitespace-nowrap">{new Date(c.created_at).toLocaleString()}</span>
                             <div className="flex gap-2 shrink-0 ml-4">
                               {userRole === "admin" && (
-                                <button onClick={() => { setEditingCheckInId(c.id); setEditingCheckInStatus(c.status); setEditingCheckInNotes(c.notes ?? ""); }} className="text-sm text-indigo-500 hover:text-indigo-700 transition-colors">Edit</button>
+                                <button onClick={() => setEditingCheckInId(c.id)} className="text-sm text-indigo-500 hover:text-indigo-700 transition-colors" aria-label={`Edit check-in from ${new Date(c.created_at).toLocaleDateString()}`}>Edit</button>
                               )}
-                              <button onClick={() => openConfirm("Remove check-in", `Remove this check-in from ${new Date(c.created_at).toLocaleDateString()}?`, () => deleteCheckIn(c.id))} className="text-sm text-red-500 hover:text-red-700 transition-colors">Delete</button>
+                              <button onClick={() => openConfirm("Remove check-in", `Remove this check-in from ${new Date(c.created_at).toLocaleDateString()}?`, () => deleteCheckIn(c.id))} className="text-sm text-red-500 hover:text-red-700 transition-colors" aria-label={`Delete check-in from ${new Date(c.created_at).toLocaleDateString()}`}>Delete</button>
                             </div>
                           </>
                         )}
@@ -584,8 +580,8 @@ export default function ElderDetailPage({
                             {med.notes && <p className="mt-1 text-sm text-[var(--muted)]">{med.notes}</p>}
                           </div>
                           <div className="flex gap-2 shrink-0 ml-4">
-                            {userRole === "admin" && <button onClick={() => setEditingMedId(med.id)} className="text-sm text-indigo-500 hover:text-indigo-700 transition-colors">Edit</button>}
-                            <button onClick={() => openConfirm("Remove medication", `Remove ${med.name} from the schedule?`, () => deleteMedication(med.id))} className="text-sm text-red-500 hover:text-red-700 transition-colors">Remove</button>
+                            {userRole === "admin" && <button onClick={() => setEditingMedId(med.id)} className="text-sm text-indigo-500 hover:text-indigo-700 transition-colors" aria-label={`Edit medication: ${med.name}`}>Edit</button>}
+                            <button onClick={() => openConfirm("Remove medication", `Remove ${med.name} from the schedule?`, () => deleteMedication(med.id))} className="text-sm text-red-500 hover:text-red-700 transition-colors" aria-label={`Remove medication: ${med.name}`}>Remove</button>
                           </div>
                         </div>
                       )}
@@ -641,8 +637,8 @@ export default function ElderDetailPage({
                             </div>
                           </div>
                           <div className="flex gap-2 shrink-0 ml-4">
-                            {userRole === "admin" && <button onClick={() => setEditingContactId(c.id)} className="text-sm text-indigo-500 hover:text-indigo-700 transition-colors">Edit</button>}
-                            <button onClick={() => openConfirm("Remove contact", `Remove ${c.name} from emergency contacts?`, () => deleteContact(c.id))} className="text-sm text-red-500 hover:text-red-700 transition-colors">Remove</button>
+                            {userRole === "admin" && <button onClick={() => setEditingContactId(c.id)} className="text-sm text-indigo-500 hover:text-indigo-700 transition-colors" aria-label={`Edit contact: ${c.name}`}>Edit</button>}
+                            <button onClick={() => openConfirm("Remove contact", `Remove ${c.name} from emergency contacts?`, () => deleteContact(c.id))} className="text-sm text-red-500 hover:text-red-700 transition-colors" aria-label={`Remove contact: ${c.name}`}>Remove</button>
                           </div>
                         </div>
                       )}
@@ -689,7 +685,7 @@ export default function ElderDetailPage({
                                 <Button variant="secondary" size="sm" onClick={() => copyInvite(inv.code, inv.id)}>
                                   {copiedId === inv.id ? "Copied!" : "Copy"}
                                 </Button>
-                                <Button variant="ghost" size="sm" onClick={() => openConfirm("Revoke invite", "This invite link will no longer work.", () => revokeInvite(inv.id))} className="text-red-500 hover:text-red-700">
+                                <Button variant="ghost" size="sm" onClick={() => openConfirm("Revoke invite", "This invite link will no longer work.", () => revokeInvite(inv.id))} className="text-red-500 hover:text-red-700" aria-label={`Revoke invite link: ${inv.code}`}>
                                   Revoke
                                 </Button>
                               </div>
