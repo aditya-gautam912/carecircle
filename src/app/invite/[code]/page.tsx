@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState, use } from "react";
+import { useCallback, useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -21,14 +21,10 @@ export default function InvitePage({
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
   const [alreadyMember, setAlreadyMember] = useState(false);
 
-  useEffect(() => {
-    checkInvite();
-  }, []);
-
-  async function checkInvite() {
+  const checkInvite = useCallback(async () => {
     const { data: invite } = await supabase
       .from("invite_codes")
       .select("*, elder:elder_id(name)")
@@ -70,7 +66,12 @@ export default function InvitePage({
     }
 
     setLoading(false);
-  }
+  }, [code, supabase]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    checkInvite();
+  }, [checkInvite]);
 
   async function join() {
     if (!user || !elderId) return;

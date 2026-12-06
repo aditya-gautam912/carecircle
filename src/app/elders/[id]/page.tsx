@@ -10,6 +10,54 @@ import { Header } from "@/components/header";
 
 type Tab = "checkins" | "medications" | "contacts" | "invite" | "feed";
 
+type Elder = {
+  id: string;
+  name: string;
+  photo_url: string | null;
+  date_of_birth: string | null;
+  created_by: string;
+  created_at: string;
+};
+
+type Medication = {
+  id: string;
+  elder_id: string;
+  name: string;
+  dosage: string;
+  frequency: string;
+  time_of_day: string[];
+  notes: string | null;
+  created_at: string;
+};
+
+type CheckIn = {
+  id: string;
+  elder_id: string;
+  user_id: string;
+  status: "ok" | "needs_help";
+  notes: string | null;
+  created_at: string;
+  profile?: { name: string | null };
+};
+
+type Contact = {
+  id: string;
+  elder_id: string;
+  name: string;
+  phone: string;
+  relationship: string;
+  created_at: string;
+};
+
+type InviteCode = {
+  id: string;
+  elder_id: string;
+  code: string;
+  created_by: string;
+  created_at: string;
+  expires_at: string;
+};
+
 export default function ElderDetailPage({
   params,
 }: {
@@ -18,17 +66,16 @@ export default function ElderDetailPage({
   const { id } = use(params);
   const router = useRouter();
   const supabase = createClient();
-  const [elder, setElder] = useState<any>(null);
-  const [medications, setMedications] = useState<any[]>([]);
-  const [checkIns, setCheckIns] = useState<any[]>([]);
-  const [contacts, setContacts] = useState<any[]>([]);
-  const [inviteCodes, setInviteCodes] = useState<any[]>([]);
+  const [elder, setElder] = useState<Elder | null>(null);
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [inviteCodes, setInviteCodes] = useState<InviteCode[]>([]);
   const [familyMembers, setFamilyMembers] = useState<{ name: string | null; role: string }[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("checkins");
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [origin, setOrigin] = useState("");
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -43,8 +90,6 @@ export default function ElderDetailPage({
   const [editingContactId, setEditingContactId] = useState<string | null>(null);
   const [editingCheckInId, setEditingCheckInId] = useState<string | null>(null);
   const [editingElder, setEditingElder] = useState(false);
-  const [editElderName, setEditElderName] = useState("");
-  const [editElderDob, setEditElderDob] = useState("");
   const [checkInOffset, setCheckInOffset] = useState(0);
   const [checkInHasMore, setCheckInHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -52,7 +97,6 @@ export default function ElderDetailPage({
   const currentUserId = useRef<string | null>(null);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
     loadData();
   }, []);
 
@@ -64,7 +108,7 @@ export default function ElderDetailPage({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "check_ins", filter: `elder_id=eq.${id}` },
         async (payload) => {
-          const record = payload.new as any;
+          const record = payload.new as CheckIn;
           if (record.user_id === currentUserId.current) return;
           const { data: profile } = await supabase.from("profiles").select("name").eq("id", record.user_id).single();
           const name = profile?.name ?? "Someone";
@@ -79,7 +123,7 @@ export default function ElderDetailPage({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "medications", filter: `elder_id=eq.${id}` },
         (payload) => {
-          const record = payload.new as any;
+          const record = payload.new as Medication;
           setMedications((prev) => {
             if (prev.some((m) => m.id === record.id)) return prev;
             return [...prev, record];
@@ -298,7 +342,7 @@ export default function ElderDetailPage({
   }
 
   async function copyInvite(code: string, inviteId: string) {
-    const link = `${origin}/invite/${code}`;
+    const link = `${window.location.origin}/invite/${code}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopiedId(inviteId);
@@ -404,7 +448,7 @@ export default function ElderDetailPage({
           </div>
           <div className="flex gap-2 shrink-0 ml-4">
             {!editingElder && userRole === "admin" && (
-              <Button variant="secondary" size="sm" onClick={() => { setEditElderName(elder.name); setEditElderDob(elder.date_of_birth ?? ""); setEditingElder(true); }} aria-label={`Edit elder profile: ${elder.name}`}>
+              <Button variant="secondary" size="sm" onClick={() => setEditingElder(true)} aria-label={`Edit elder profile: ${elder.name}`}>
                 Edit
               </Button>
             )}
