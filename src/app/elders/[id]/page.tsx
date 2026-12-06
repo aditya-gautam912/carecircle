@@ -41,6 +41,9 @@ export default function ElderDetailPage({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [editingMedId, setEditingMedId] = useState<string | null>(null);
   const [editingContactId, setEditingContactId] = useState<string | null>(null);
+  const [editingCheckInId, setEditingCheckInId] = useState<string | null>(null);
+  const [editingCheckInStatus, setEditingCheckInStatus] = useState<"ok" | "needs_help">("ok");
+  const [editingCheckInNotes, setEditingCheckInNotes] = useState("");
   const [editingElder, setEditingElder] = useState(false);
   const [editElderName, setEditElderName] = useState("");
   const [editElderDob, setEditElderDob] = useState("");
@@ -266,6 +269,27 @@ export default function ElderDetailPage({
     showToast("Contact removed");
   }
 
+  async function updateCheckIn(checkInId: string, e: React.FormEvent) {
+    e.preventDefault();
+    const fd = new FormData(e.target as HTMLFormElement);
+    const status = fd.get("status") as "ok" | "needs_help";
+    const notes = fd.get("notes") as string;
+    if (!status) return;
+    const { error } = await supabase.from("check_ins").update({ status, notes: notes || null }).eq("id", checkInId);
+    if (error) { showToast(error.message, "error"); return; }
+    setEditingCheckInId(null);
+    setEditingCheckInStatus("ok");
+    setEditingCheckInNotes("");
+    loadData();
+    showToast("Check-in updated");
+  }
+
+  async function deleteCheckIn(checkInId: string) {
+    await supabase.from("check_ins").delete().eq("id", checkInId);
+    loadData();
+    showToast("Check-in removed");
+  }
+
   async function generateInvite() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
@@ -438,13 +462,46 @@ export default function ElderDetailPage({
                 <>
                   <div className="space-y-2">
                     {checkIns.map((c) => (
-                      <div key={c.id} className="flex items-center gap-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 p-3 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800">
-                        <span className="text-lg">{c.status === "ok" ? "✅" : c.status === "needs_help" ? "⚠️" : "❌"}</span>
-                        <div className="flex-1 min-w-0">
-                          <span className="text-sm font-medium text-[var(--foreground)]">{c.profile?.name ?? "Someone"}</span>
-                          {c.notes && <p className="text-xs text-[var(--muted)] truncate">{c.notes}</p>}
-                        </div>
-                        <span className="text-xs text-[var(--muted)] whitespace-nowrap">{new Date(c.created_at).toLocaleString()}</span>
+                      <div key={c.id} className={editingCheckInId === c.id
+                        ? "rounded-lg bg-gray-50 dark:bg-gray-800/50 p-3 space-y-3"
+                        : "flex items-center gap-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 p-3 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"}>
+                        {editingCheckInId === c.id ? (
+                          <form onSubmit={(e) => updateCheckIn(c.id, e)} className="space-y-3">
+                            <div className="grid gap-3 sm:grid-cols-3">
+                              <select
+                                name="status"
+                                defaultValue={c.status}
+                                required
+                                className="block w-full rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] text-[var(--foreground)] px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                              >
+                                <option value="ok">✅ All good</option>
+                                <option value="needs_help">⚠️ Needs help</option>
+                              </select>
+                              <Input name="notes" label="Notes (optional)" defaultValue={c.notes ?? ""} />
+                              <div className="flex gap-2">
+                                <Button type="submit" size="sm">Save</Button>
+                                <Button type="button" variant="secondary" size="sm" onClick={() => { setEditingCheckInId(null); setEditingCheckInStatus("ok"); setEditingCheckInNotes(""); }}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <span className="text-lg">{c.status === "ok" ? "✅" : c.status === "needs_help" ? "⚠️" : "❌"}</span>
+                            <div className="flex-1 min-w-0">
+                              <span className="text-sm font-medium text-[var(--foreground)]">{c.profile?.name ?? "Someone"}</span>
+                              {c.notes && <p className="text-xs text-[var(--muted)] truncate">{c.notes}</p>}
+                            </div>
+                            <span className="text-xs text-[var(--muted)] whitespace-nowrap">{new Date(c.created_at).toLocaleString()}</span>
+                            <div className="flex gap-2 shrink-0 ml-4">
+                              {userRole === "admin" && (
+                                <button onClick={() => { setEditingCheckInId(c.id); setEditingCheckInStatus(c.status); setEditingCheckInNotes(c.notes ?? ""); }} className="text-sm text-indigo-500 hover:text-indigo-700 transition-colors">Edit</button>
+                              )}
+                              <button onClick={() => openConfirm("Remove check-in", `Remove this check-in from ${new Date(c.created_at).toLocaleDateString()}?`, () => deleteCheckIn(c.id))} className="text-sm text-red-500 hover:text-red-700 transition-colors">Delete</button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>
