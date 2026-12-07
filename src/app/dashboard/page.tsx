@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Card, Button, EmptyState, Skeleton, Input } from "@/components/ui";
+import { Card, Button, EmptyState, Skeleton, Input, ConfirmDialog } from "@/components/ui";
 import { Header } from "@/components/header";
 
 type Elder = {
@@ -14,6 +14,7 @@ type Elder = {
   name: string;
   photo_url: string | null;
   date_of_birth: string | null;
+  created_by: string;
 };
 
 type OnboardingStep = "welcome" | "elder" | "checkin" | "medication" | "contact" | "complete";
@@ -29,10 +30,14 @@ export default function DashboardPage() {
   const [creating, setCreating] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep>("welcome");
   const [onboardingComplete, setOnboardingComplete] = useState(false);
-
-  useEffect(() => {
-    loadData();
-  }, []);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({ open: false, title: "", message: "", onConfirm: () => {} });
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   async function loadData() {
     const {
@@ -42,6 +47,7 @@ export default function DashboardPage() {
       router.push("/login");
       return;
     }
+    setCurrentUserId(user.id);
 
     const { data: owned } = (await supabase
       .from("elders")
@@ -80,6 +86,11 @@ export default function DashboardPage() {
     }
   }
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadData();
+  }, []);
+
   async function createElder(e: React.FormEvent) {
     e.preventDefault();
     setCreating(true);
@@ -116,6 +127,17 @@ export default function DashboardPage() {
     loadData();
   }
 
+  async function deleteElder(elderId: string) {
+    const { error } = await supabase.from("elders").delete().eq("id", elderId);
+    if (error) {
+      showToast(error.message, "error");
+      return;
+    }
+    setConfirmDialog({ open: false, title: "", message: "", onConfirm: () => {} });
+    loadData();
+    showToast("Loved one removed");
+  }
+
   function skipOnboarding() {
     setOnboardingComplete(true);
     setOnboardingStep("welcome");
@@ -123,6 +145,11 @@ export default function DashboardPage() {
 
   function nextOnboardingStep(step: OnboardingStep) {
     setOnboardingStep(step);
+  }
+
+  function showToast(message: string, type: "success" | "error" = "success") {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
   }
 
   if (loading) {
@@ -143,6 +170,30 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-[var(--background)]">
       <Header userName={userName} />
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmLabel="Remove"
+        variant="danger"
+        onConfirm={() => {
+          confirmDialog.onConfirm();
+          setConfirmDialog({ open: false, title: "", message: "", onConfirm: () => {} });
+        }}
+        onCancel={() => setConfirmDialog({ open: false, title: "", message: "", onConfirm: () => {} })}
+      />
+
+      {toast && (
+        <div className={`animate-slide-up fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl border px-5 py-3 shadow-lg ${
+          toast.type === "success"
+            ? "bg-emerald-50 dark:bg-emerald-900/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+            : "bg-red-50 dark:bg-red-900/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200"
+        }`}>
+          <span>{toast.type === "success" ? "✅" : "❌"}</span>
+          <p className="text-sm font-medium">{toast.message}</p>
+        </div>
+      )}
 
       <main className="mx-auto max-w-4xl px-4 py-8">
         {/* Onboarding Welcome Step */}
@@ -416,6 +467,22 @@ export default function DashboardPage() {
                       <svg className="w-5 h-5 text-gray-300 dark:text-gray-600 group-hover:text-indigo-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                       </svg>
+                      {elder.created_by === currentUserId && (
+                        <button
+                          onClick={() => {
+                            setConfirmDialog({
+                              open: true,
+                              title: "Remove loved one",
+                              message: `Are you sure you want to remove ${elder.name} from your care circle?`,
+                              onConfirm: () => deleteElder(elder.id),
+                            });
+                          }}
+                          className="text-sm text-red-500 hover:text-red-700 transition-colors"
+                          aria-label={`Remove ${elder.name}`}
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
                   </Card>
                 </Link>
