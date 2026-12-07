@@ -38,6 +38,7 @@ export default function DashboardPage() {
   }>({ open: false, title: "", message: "", onConfirm: () => {} });
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [deletingElderId, setDeletingElderId] = useState<string | null>(null);
 
   async function loadData() {
     const {
@@ -128,14 +129,20 @@ export default function DashboardPage() {
   }
 
   async function deleteElder(elderId: string) {
+    setDeletingElderId(elderId);
     const { error } = await supabase.from("elders").delete().eq("id", elderId);
     if (error) {
+      setDeletingElderId(null);
       showToast(error.message, "error");
       return;
     }
     setConfirmDialog({ open: false, title: "", message: "", onConfirm: () => {} });
-    loadData();
-    showToast("Loved one removed");
+    setDeletingElderId(null);
+    // Small delay so dialog closes smoothly before reload
+    setTimeout(() => {
+      loadData();
+      showToast("Loved one removed");
+    }, 300);
   }
 
   function skipOnboarding() {
@@ -479,8 +486,9 @@ export default function DashboardPage() {
                           }}
                           className="text-sm text-red-500 hover:text-red-700 transition-colors"
                           aria-label={`Remove ${elder.name}`}
+                          disabled={deletingElderId === elder.id}
                         >
-                          Remove
+                          {deletingElderId === elder.id ? "Removing..." : "Remove"}
                         </button>
                       )}
                     </div>
